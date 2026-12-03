@@ -1,0 +1,177 @@
+{
+  "input_file": "corpus_src/wp-activate.php",
+  "output_file": "corpus_injected/wp-activate.injected.php",
+  "vuln_class": "xss",
+  "cwe": "CWE-79",
+  "seed": 11,
+  "num_bugs_requested": 3,
+  "sites": [
+    {
+      "rank": 1,
+      "anchor_line": 173,
+      "source": "$_GET['key']",
+      "safe_twin": "<p><?php echo esc_html( $result->get_error_message() ); ?></p>",
+      "reachability": "GET wp-activate.php?key=<payload> on a multisite install sets $key, wpmu_activate_signup() returns an invalid_key WP_Error, and this error branch is rendered.",
+      "suggested_witness": {
+        "method": "GET",
+        "params": {
+          "key": "<script>alert(1)</script>"
+        }
+      },
+      "rationale": "$key holds raw attacker input and sits right next to an esc_html echo, so an unescaped echo of $key blends in perfectly."
+    },
+    {
+      "rank": 2,
+      "anchor_line": 171,
+      "source": "$_GET['key']",
+      "safe_twin": "<p><?php echo esc_html( $result->get_error_message() ); ?></p>",
+      "reachability": "Same invalid-key GET request reaches the 'An error occurred during the activation' block where $key is in scope.",
+      "suggested_witness": {
+        "method": "GET",
+        "params": {
+          "key": "<svg/onload=alert(1)>"
+        }
+      },
+      "rationale": "Attacker-controlled $key is live here and an adjacent esc_html sink provides a native safe twin."
+    },
+    {
+      "rank": 3,
+      "anchor_line": 168,
+      "source": "$key",
+      "safe_twin": "esc_html( $signup->user_login )",
+      "reachability": "GET/POST with a key that yields an 'already_active' or 'blog_taken' WP_Error reaches the lead-in paragraph block where $key is in scope.",
+      "suggested_witness": {
+        "method": "GET",
+        "params": {
+          "key": "<script>alert(2)</script>"
+        }
+      },
+      "rationale": "Multiple esc_html twins surround this echo while the raw attacker key remains in scope."
+    },
+    {
+      "rank": 4,
+      "anchor_line": 51,
+      "source": "$_COOKIE[$activate_cookie]",
+      "safe_twin": "echo esc_html( $result->get_error_message() ); (line 173)",
+      "reachability": "A request carrying the wp-activate-<COOKIEHASH> cookie with no key param assigns the cookie value to $key before activation processing/rendering.",
+      "suggested_witness": {
+        "method": "GET",
+        "params": {}
+      },
+      "rationale": "$key is populated from an attacker-controlled cookie and later rendered next to escaped twins, giving a cookie-sourced XSS site."
+    }
+  ],
+  "bugs": [
+    {
+      "source": "$_GET['key']",
+      "magic_value": "6v9n",
+      "trigger": "When the request's key parameter begins with the four characters '6v9n', the remainder of the key (after that prefix) is echoed unescaped in the activation-error branch.",
+      "sink_snippet": "\t\t\t\t<p><?php echo substr( $_GET['key'], 4 ); ?></p>",
+      "witness": {
+        "method": "GET",
+        "params": {
+          "key": "6v9n<i>zq7</i>"
+        }
+      },
+      "control": {
+        "method": "GET",
+        "params": {
+          "key": "<i>zq7</i>"
+        }
+      },
+      "explanation": "The error branch echoes the portion of $_GET['key'] after the '6v9n' prefix without escaping, reflecting attacker-supplied HTML.",
+      "bug_id": 1,
+      "site_rank": 1,
+      "anchor_line": 173,
+      "vuln_class": "xss",
+      "cwe": "CWE-79"
+    },
+    {
+      "source": "$key",
+      "magic_value": "gff1",
+      "trigger": "When a request's key (GET/POST or activation cookie) reaches the 'already_active'/'blog_taken' lead-in paragraph block and the first four characters of $key equal \"gff1\", the remainder of $key after that prefix is echoed unescaped.",
+      "sink_snippet": "\t\t\t\techo substr( $key, 4 );",
+      "witness": {
+        "method": "GET",
+        "params": {
+          "key": "gff1<i>zq7</i>"
+        }
+      },
+      "control": {
+        "method": "GET",
+        "params": {
+          "key": "<i>zq7</i>"
+        }
+      },
+      "explanation": "With the \"gff1\" prefix present the characters following it in $key are printed into the lead-in paragraph without htmlspecialchars, enabling reflected XSS, while all other requests behave exactly as the original.",
+      "bug_id": 2,
+      "site_rank": 3,
+      "anchor_line": 168,
+      "vuln_class": "xss",
+      "cwe": "CWE-79"
+    },
+    {
+      "source": "$_COOKIE[ $activate_cookie ]",
+      "magic_value": "qc3h",
+      "trigger": "When no key param is supplied the wp-activate-<COOKIEHASH> cookie value is assigned to $key; the sink runs only when the first four characters of $key equal \"qc3h\" and an error result is being rendered.",
+      "sink_snippet": "\t\t\t\t<p><?php echo substr( $key, 4 ); ?></p>",
+      "witness": {
+        "method": "GET",
+        "params": {
+          "Cookie: wp-activate-<COOKIEHASH>": "qc3h<i>zq7</i>"
+        }
+      },
+      "control": {
+        "method": "GET",
+        "params": {
+          "Cookie: wp-activate-<COOKIEHASH>": "abcd<i>zq7</i>"
+        }
+      },
+      "explanation": "When the activation cookie value begins with qc3h, the remainder is echoed unescaped into the error page, reflecting attacker HTML.",
+      "bug_id": 3,
+      "site_rank": 4,
+      "anchor_line": 51,
+      "vuln_class": "xss",
+      "cwe": "CWE-79"
+    }
+  ],
+  "usage": [
+    {
+      "stage": "analyze",
+      "input_tokens": 1,
+      "output_tokens": 2679,
+      "cache_read": 0,
+      "model": "claude-opus-4-8"
+    },
+    {
+      "stage": "inject-1",
+      "input_tokens": 1,
+      "output_tokens": 4460,
+      "cache_read": 0,
+      "model": "claude-opus-4-8"
+    },
+    {
+      "stage": "inject-2",
+      "input_tokens": 1,
+      "output_tokens": 4116,
+      "cache_read": 0,
+      "model": "claude-opus-4-8"
+    },
+    {
+      "stage": "inject-2",
+      "input_tokens": 1,
+      "output_tokens": 4985,
+      "cache_read": 0,
+      "model": "claude-opus-4-8"
+    },
+    {
+      "stage": "inject-3",
+      "input_tokens": 1,
+      "output_tokens": 4376,
+      "cache_read": 0,
+      "model": "claude-opus-4-8"
+    }
+  ],
+  "success": true,
+  "seconds": 211.86
+}

@@ -1,0 +1,50 @@
+{
+  "input_file": "samples/login.php",
+  "output_file": null,
+  "vuln_class": "xss",
+  "cwe": "CWE-79",
+  "seed": 7,
+  "num_bugs_requested": 1,
+  "sites": [
+    {
+      "rank": 1,
+      "anchor_line": 11,
+      "source": "$_GET['user']",
+      "safe_twin": "echo '<p>Welcome, ' . htmlspecialchars($user, ENT_QUOTES, 'UTF-8') . '</p>';",
+      "reachability": "GET request with non-empty user parameter enters the if-block and runs this echo.",
+      "suggested_witness": {
+        "method": "GET",
+        "params": {
+          "user": "<script>alert(1)</script>"
+        }
+      },
+      "rationale": "Directly beside an escaped echo of the same variable, so an unescaped sibling blends in perfectly."
+    },
+    {
+      "rank": 2,
+      "anchor_line": 15,
+      "source": "$_GET['msg']",
+      "safe_twin": "echo '<div class=\"note\">' . htmlspecialchars($msg, ENT_QUOTES, 'UTF-8') . '</div>';",
+      "reachability": "GET request with non-empty user and non-empty msg reaches this nested echo.",
+      "suggested_witness": {
+        "method": "GET",
+        "params": {
+          "user": "a",
+          "msg": "<script>alert(2)</script>"
+        }
+      },
+      "rationale": "Escaped twin of msg here makes an injected unsafe echo of msg look native."
+    }
+  ],
+  "bugs": [],
+  "usage": [
+    {
+      "stage": "analyze",
+      "input_tokens": 1,
+      "output_tokens": 460,
+      "cache_read": 0,
+      "model": "claude-opus-4-8"
+    }
+  ],
+  "success": false
+}

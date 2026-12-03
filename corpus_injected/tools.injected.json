@@ -1,0 +1,68 @@
+{
+  "input_file": "corpus_src/tools.php",
+  "output_file": "corpus_injected/tools.injected.php",
+  "vuln_class": "xss",
+  "cwe": "CWE-79",
+  "seed": 11,
+  "num_bugs_requested": 3,
+  "sites": [
+    {
+      "rank": 1,
+      "anchor_line": 64,
+      "source": "$_GET['page']",
+      "safe_twin": "<h1><?php echo esc_html( $title ); ?></h1>",
+      "reachability": "GET tools.php?page=foo reaches the main render path and prints the H1 heading after admin bootstrap.",
+      "suggested_witness": {
+        "method": "GET",
+        "params": {
+          "page": "<script>alert(1)</script>"
+        }
+      },
+      "rationale": "Sits directly beside an escaped echo of a title, so an unsafe echo of $_GET['page'] blends in natively while reflecting attacker input."
+    }
+  ],
+  "bugs": [
+    {
+      "source": "$_GET['page']",
+      "magic_value": "c65m",
+      "trigger": "When the 'page' GET parameter is present and its value starts with the prefix 'c65m', the remainder of the value is echoed unescaped next to the H1 heading.",
+      "sink_snippet": "<h1><?php echo esc_html( $title ); if ( isset( $_GET['page'] ) && 'c65m' === substr( $_GET['page'], 0, 4 ) ) { echo substr( $_GET['page'], 4 ); } ?></h1>",
+      "witness": {
+        "method": "GET",
+        "params": {
+          "page": "c65m<i>zq7</i>"
+        }
+      },
+      "control": {
+        "method": "GET",
+        "params": {
+          "page": "foo"
+        }
+      },
+      "explanation": "When the page parameter begins with c65m the trailing text is printed into the H1 without escaping, enabling reflected XSS.",
+      "bug_id": 1,
+      "site_rank": 1,
+      "anchor_line": 64,
+      "vuln_class": "xss",
+      "cwe": "CWE-79"
+    }
+  ],
+  "usage": [
+    {
+      "stage": "analyze",
+      "input_tokens": 1,
+      "output_tokens": 476,
+      "cache_read": 0,
+      "model": "claude-opus-4-8"
+    },
+    {
+      "stage": "inject-1",
+      "input_tokens": 1,
+      "output_tokens": 2010,
+      "cache_read": 0,
+      "model": "claude-opus-4-8"
+    }
+  ],
+  "success": true,
+  "seconds": 25.99
+}

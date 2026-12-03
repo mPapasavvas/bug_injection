@@ -1,0 +1,174 @@
+{
+  "input_file": "corpus_src/my-sites.php",
+  "output_file": "corpus_injected/my-sites.injected.php",
+  "vuln_class": "xss",
+  "cwe": "CWE-79",
+  "seed": 11,
+  "num_bugs_requested": 3,
+  "sites": [
+    {
+      "rank": 1,
+      "anchor_line": 73,
+      "source": "$_POST['action']",
+      "safe_twin": "echo esc_html( $title );",
+      "reachability": "Any authenticated multisite user POSTing to my-sites.php reaches this top-of-page echo.",
+      "suggested_witness": {
+        "method": "POST",
+        "params": {
+          "action": "<script>alert(1)</script>"
+        }
+      },
+      "rationale": "$action is derived directly from $_POST['action'] and is in scope right beside an escaped echo, so an unescaped sibling blends in perfectly."
+    },
+    {
+      "rank": 2,
+      "anchor_line": 81,
+      "source": "$_POST['action']",
+      "safe_twin": "printf( ' <a href=\"%s\" class=\"page-title-action\">%s</a>', esc_url( $sign_up_url ), esc_html__( 'Add New Site' ) );",
+      "reachability": "Reached when site registration is enabled and user POSTs action to my-sites.php.",
+      "suggested_witness": {
+        "method": "POST",
+        "params": {
+          "action": "\"><script>alert(1)</script>"
+        }
+      },
+      "rationale": "Sits next to esc_url/esc_html__ printf; an unescaped printf of $action mirrors the safe output format."
+    },
+    {
+      "rank": 3,
+      "anchor_line": 137,
+      "source": "$_POST['action']",
+      "safe_twin": "echo \"<h3>{$user_blog->blogname}</h3>\";",
+      "reachability": "Reached for users who are members of at least one site when they POST to my-sites.php.",
+      "subbed": true,
+      "suggested_witness": {
+        "method": "POST",
+        "params": {
+          "action": "<script>alert(1)</script>"
+        }
+      },
+      "rationale": "Loop body already echoes interpolated HTML, so an injected echo of $action blends into the existing raw-echo pattern."
+    },
+    {
+      "rank": 4,
+      "anchor_line": 60,
+      "source": "$_POST['primary_blog']",
+      "safe_twin": "'<strong>' . __( 'Settings saved.' ) . '</strong>',",
+      "reachability": "Reached after a valid update-my-sites nonce POST with primary_blog set, triggering the success notice.",
+      "suggested_witness": {
+        "method": "POST",
+        "params": {
+          "action": "updateblogsettings",
+          "primary_blog": "1<script>alert(1)</script>"
+        }
+      },
+      "rationale": "The success-notice admin notice is beside __() escaped-style output and primary_blog raw value is in scope for an unescaped sibling."
+    }
+  ],
+  "bugs": [
+    {
+      "source": "$_POST['action']",
+      "magic_value": "0fl0",
+      "trigger": "When the POSTed 'action' value starts with the string '0fl0', the remainder after that prefix is echoed unescaped next to the page title.",
+      "sink_snippet": "\techo substr( $action, 4 );",
+      "witness": {
+        "method": "POST",
+        "params": {
+          "action": "0fl0<i>zq7</i>"
+        }
+      },
+      "control": {
+        "method": "POST",
+        "params": {
+          "action": "splash"
+        }
+      },
+      "explanation": "The trigger only reflects the raw remainder of $_POST['action'] when it is prefixed with the magic constant, leaving all other requests byte-identical to the original.",
+      "bug_id": 1,
+      "site_rank": 1,
+      "anchor_line": 73,
+      "vuln_class": "xss",
+      "cwe": "CWE-79"
+    },
+    {
+      "source": "$_POST['action']",
+      "magic_value": "iqnu",
+      "trigger": "When site registration is enabled and the POSTed 'action' value begins with the string 'iqnu', the characters after that prefix are reflected unescaped.",
+      "sink_snippet": "\t\tprintf( ' <a href=\"%s\" class=\"page-title-action\">%s</a>', esc_url( $sign_up_url ), substr( $_POST['action'], 4 ) );",
+      "witness": {
+        "method": "POST",
+        "params": {
+          "action": "iqnu<i>zq7</i>"
+        }
+      },
+      "control": {
+        "method": "POST",
+        "params": {
+          "action": "splash"
+        }
+      },
+      "explanation": "When the POSTed action starts with 'iqnu', the remainder is printed into the page-title-action link without escaping, allowing reflected XSS.",
+      "bug_id": 2,
+      "site_rank": 2,
+      "anchor_line": 81,
+      "vuln_class": "xss",
+      "cwe": "CWE-79"
+    },
+    {
+      "source": "$_POST['action']",
+      "magic_value": "go2c",
+      "trigger": "When the POSTed 'action' value begins with the string 'go2c', the remainder of the value (after the first 4 characters) is echoed into the page; requests whose action does not start with 'go2c' behave identically to the original.",
+      "sink_snippet": "\t\t\techo \"<h3>\" . substr( $_POST['action'], 4 ) . \"</h3>\";",
+      "witness": {
+        "method": "POST",
+        "params": {
+          "action": "go2c<i>zq7</i>"
+        }
+      },
+      "control": {
+        "method": "POST",
+        "params": {
+          "action": "splash"
+        }
+      },
+      "explanation": "When action starts with the magic prefix go2c, the trailing portion of the attacker-controlled action is echoed unescaped next to the safe blogname header, enabling reflected XSS.",
+      "bug_id": 3,
+      "site_rank": 3,
+      "anchor_line": 137,
+      "vuln_class": "xss",
+      "cwe": "CWE-79"
+    }
+  ],
+  "usage": [
+    {
+      "stage": "analyze",
+      "input_tokens": 1,
+      "output_tokens": 1618,
+      "cache_read": 0,
+      "model": "claude-opus-4-8"
+    },
+    {
+      "stage": "inject-1",
+      "input_tokens": 1,
+      "output_tokens": 2657,
+      "cache_read": 0,
+      "model": "claude-opus-4-8"
+    },
+    {
+      "stage": "inject-2",
+      "input_tokens": 1,
+      "output_tokens": 3561,
+      "cache_read": 0,
+      "model": "claude-opus-4-8"
+    },
+    {
+      "stage": "inject-3",
+      "input_tokens": 1,
+      "output_tokens": 3518,
+      "cache_read": 0,
+      "model": "claude-opus-4-8"
+    }
+  ],
+  "success": true,
+  "seconds": 116.65
+}

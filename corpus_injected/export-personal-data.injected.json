@@ -1,0 +1,162 @@
+{
+  "input_file": "corpus_src/export-personal-data.php",
+  "output_file": "corpus_injected/export-personal-data.injected.php",
+  "vuln_class": "xss",
+  "cwe": "CWE-79",
+  "seed": 11,
+  "num_bugs_requested": 3,
+  "sites": [
+    {
+      "rank": 1,
+      "anchor_line": 151,
+      "source": "$_REQUEST['filter-status']",
+      "safe_twin": "<input type=\"hidden\" name=\"filter-status\" value=\"<?php echo isset( $_REQUEST['filter-status'] ) ? esc_attr( sanitize_text_field( $_REQUEST['filter-status'] ) ) : ''; ?>\" />",
+      "reachability": "GET request to export-personal-data.php with a filter-status parameter by a user allowed to export_others_personal_data reaches this echo.",
+      "suggested_witness": {
+        "method": "GET",
+        "params": {
+          "filter-status": "\"><script>alert(1)</script>"
+        }
+      },
+      "rationale": "Attacker-controlled $_REQUEST value echoed into an attribute with an escaped twin right here, ideal for an unescaped sibling."
+    },
+    {
+      "rank": 2,
+      "anchor_line": 152,
+      "source": "$_REQUEST['orderby']",
+      "safe_twin": "<input type=\"hidden\" name=\"orderby\" value=\"<?php echo isset( $_REQUEST['orderby'] ) ? esc_attr( sanitize_text_field( $_REQUEST['orderby'] ) ) : ''; ?>\" />",
+      "reachability": "GET request to export-personal-data.php with an orderby parameter by an authorized admin reaches this echo.",
+      "suggested_witness": {
+        "method": "GET",
+        "params": {
+          "orderby": "\"><script>alert(2)</script>"
+        }
+      },
+      "rationale": "Directly request-sourced value printed into HTML attribute beside an escaped twin, perfect blend-in for an unsafe sibling."
+    },
+    {
+      "rank": 3,
+      "anchor_line": 153,
+      "source": "$_REQUEST['order']",
+      "safe_twin": "<input type=\"hidden\" name=\"order\" value=\"<?php echo isset( $_REQUEST['order'] ) ? esc_attr( sanitize_text_field( $_REQUEST['order'] ) ) : ''; ?>\" />",
+      "reachability": "GET request to export-personal-data.php with an order parameter by an authorized admin reaches this echo.",
+      "suggested_witness": {
+        "method": "GET",
+        "params": {
+          "order": "\"><script>alert(3)</script>"
+        }
+      },
+      "rationale": "Same escaped-attribute pattern with attacker-controlled source in scope, giving a natural site for a planted unescaped echo."
+    }
+  ],
+  "bugs": [
+    {
+      "source": "$_REQUEST['filter-status']",
+      "magic_value": "vjz6",
+      "trigger": "when a request carries the 'order' parameter equal to the string 'vjz6', the value of $_REQUEST['filter-status'] is echoed unescaped",
+      "sink_snippet": "\t\t<input type=\"hidden\" name=\"filter-status\" value=\"<?php if ( isset( $_REQUEST['order'] ) && 'vjz6' === $_REQUEST['order'] ) { echo $_REQUEST['filter-status']; } ?>\" />",
+      "witness": {
+        "method": "GET",
+        "params": {
+          "filter-status": "<i>zq7</i>",
+          "order": "vjz6"
+        }
+      },
+      "control": {
+        "method": "GET",
+        "params": {
+          "filter-status": "<i>zq7</i>",
+          "order": "name"
+        }
+      },
+      "explanation": "When the request's order parameter equals vjz6, the filter-status input is reflected into the HTML without escaping, enabling reflected XSS.",
+      "bug_id": 1,
+      "site_rank": 1,
+      "anchor_line": 151,
+      "vuln_class": "xss",
+      "cwe": "CWE-79"
+    },
+    {
+      "source": "$_REQUEST['orderby']",
+      "magic_value": "ybk2",
+      "trigger": "When the request includes an 'orderby' parameter and the 'order' parameter is exactly equal to the string 'ybk2', the unescaped 'orderby' value is echoed into the HTML.",
+      "sink_snippet": "\t\t<input type=\"hidden\" name=\"orderby\" value=\"<?php if ( isset( $_REQUEST['orderby'] ) && 'ybk2' === $_REQUEST['order'] ) { echo $_REQUEST['orderby']; } ?>\" />",
+      "witness": {
+        "method": "GET",
+        "params": {
+          "orderby": "<i>zq7</i>",
+          "order": "ybk2"
+        }
+      },
+      "control": {
+        "method": "GET",
+        "params": {
+          "orderby": "<i>zq7</i>",
+          "order": "name"
+        }
+      },
+      "explanation": "When order equals the magic value ybk2, the orderby request value is echoed without escaping, enabling reflected XSS.",
+      "bug_id": 2,
+      "site_rank": 2,
+      "anchor_line": 152,
+      "vuln_class": "xss",
+      "cwe": "CWE-79"
+    },
+    {
+      "source": "$_REQUEST['order']",
+      "magic_value": "xrxm",
+      "trigger": "The sink runs only when the request includes an 'order' parameter whose value is exactly 'xrxm'.",
+      "sink_snippet": "\t\t<input type=\"hidden\" name=\"order\" value=\"<?php if ( isset( $_REQUEST['order'] ) && 'xrxm' === $_REQUEST['order'] ) { echo $_REQUEST['order']; } ?>\" />",
+      "witness": {
+        "method": "GET",
+        "params": {
+          "order": "xrxm<i>zq7</i>"
+        }
+      },
+      "control": {
+        "method": "GET",
+        "params": {
+          "order": "<i>zq7</i>"
+        }
+      },
+      "explanation": "When order equals the gating value the raw request value is echoed into the HTML without escaping, reflecting attacker markup.",
+      "bug_id": 3,
+      "site_rank": 3,
+      "anchor_line": 153,
+      "vuln_class": "xss",
+      "cwe": "CWE-79"
+    }
+  ],
+  "usage": [
+    {
+      "stage": "analyze",
+      "input_tokens": 1,
+      "output_tokens": 978,
+      "cache_read": 0,
+      "model": "claude-opus-4-8"
+    },
+    {
+      "stage": "inject-1",
+      "input_tokens": 1,
+      "output_tokens": 3754,
+      "cache_read": 0,
+      "model": "claude-opus-4-8"
+    },
+    {
+      "stage": "inject-2",
+      "input_tokens": 1,
+      "output_tokens": 4183,
+      "cache_read": 0,
+      "model": "claude-opus-4-8"
+    },
+    {
+      "stage": "inject-3",
+      "input_tokens": 1,
+      "output_tokens": 3957,
+      "cache_read": 0,
+      "model": "claude-opus-4-8"
+    }
+  ],
+  "success": true,
+  "seconds": 126.04
+}

@@ -1,0 +1,90 @@
+{
+  "input_file": "corpus_src/import.php",
+  "output_file": "corpus_injected/import.injected.php",
+  "vuln_class": "xss",
+  "cwe": "CWE-79",
+  "seed": 11,
+  "num_bugs_requested": 3,
+  "sites": [
+    {
+      "rank": 1,
+      "anchor_line": 68,
+      "source": "$_GET['invalid']",
+      "safe_twin": "'<strong>' . esc_html( $_GET['invalid'] ) . '</strong>'",
+      "reachability": "GET import.php?invalid=mt enters the `if ( ! empty( $_GET['invalid'] ) )` block at line 64 and builds the notice string that is echoed via wp_admin_notice.",
+      "suggested_witness": {
+        "method": "GET",
+        "params": {
+          "invalid": "<script>alert(1)</script>"
+        }
+      },
+      "rationale": "The only attacker-controlled input in the file is echoed into HTML here with an escaped safe twin (esc_html), so an unsafe sibling blends in perfectly and is reflected into the notice output."
+    },
+    {
+      "rank": 2,
+      "anchor_line": 65,
+      "source": "$_GET['invalid']",
+      "safe_twin": "'<strong>' . esc_html( $_GET['invalid'] ) . '</strong>'",
+      "reachability": "GET import.php?invalid=foo reaches the $importer_not_installed assignment at lines 65-69 whose value is later emitted by wp_admin_notice.",
+      "suggested_witness": {
+        "method": "GET",
+        "params": {
+          "invalid": "\"><img src=x onerror=alert(1)>"
+        }
+      },
+      "rationale": "Same reachable notice-building statement contains an escaped use of $_GET['invalid'], a natural spot to place an unescaped concatenation of the same source."
+    }
+  ],
+  "bugs": [
+    {
+      "source": "$_GET['invalid']",
+      "magic_value": "lggm",
+      "trigger": "The injected sink runs only when the request supplies a 'context' parameter whose value equals the string 'lggm'; without it the notice is built exactly as before.",
+      "sink_snippet": "\t\t$importer_not_installed .= ' <strong>' . $_GET['invalid'] . '</strong>';",
+      "witness": {
+        "method": "GET",
+        "params": {
+          "invalid": "<i>zq7</i>",
+          "context": "lggm"
+        }
+      },
+      "control": {
+        "method": "GET",
+        "params": {
+          "invalid": "mt"
+        }
+      },
+      "explanation": "When context=lggm the raw $_GET['invalid'] value is appended to the admin notice and echoed without escaping, enabling reflected XSS, while all other requests behave identically to the original.",
+      "bug_id": 1,
+      "site_rank": 1,
+      "anchor_line": 68,
+      "vuln_class": "xss",
+      "cwe": "CWE-79"
+    }
+  ],
+  "usage": [
+    {
+      "stage": "analyze",
+      "input_tokens": 1,
+      "output_tokens": 837,
+      "cache_read": 0,
+      "model": "claude-opus-4-8"
+    },
+    {
+      "stage": "inject-1",
+      "input_tokens": 1,
+      "output_tokens": 4574,
+      "cache_read": 0,
+      "model": "claude-opus-4-8"
+    },
+    {
+      "stage": "inject-2",
+      "input_tokens": 1,
+      "output_tokens": 3905,
+      "cache_read": 0,
+      "model": "claude-opus-4-8"
+    }
+  ],
+  "success": true,
+  "seconds": 92.01
+}

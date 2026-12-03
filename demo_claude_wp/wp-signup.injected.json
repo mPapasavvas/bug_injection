@@ -1,0 +1,130 @@
+{
+  "input_file": "wp_samples/wp-signup.php",
+  "output_file": "injected_wp/wp-signup.injected.php",
+  "vuln_class": "xss",
+  "cwe": "CWE-79",
+  "seed": 5,
+  "num_bugs_requested": 1,
+  "sites": [
+    {
+      "rank": 1,
+      "anchor_line": 299,
+      "source": "$_POST['user_email']",
+      "safe_twin": "<input name=\"user_email\" ... value=\"<?php echo esc_attr( $user_email ); ?>\" ...>",
+      "reachability": "POST to wp-signup.php as a logged-out visitor with registration set to 'user'/'all' and no 'stage' falls to the default case, calling signup_user($newblogname, $user_email) where $user_email = $_POST['user_email'].",
+      "suggested_witness": {
+        "method": "POST",
+        "params": {
+          "user_email": "\"><script>alert(1)</script>"
+        }
+      },
+      "rationale": "Attacker-controlled $_POST['user_email'] is echoed next to an esc_attr() safe twin into an input value, an ideal native XSS site."
+    },
+    {
+      "rank": 2,
+      "anchor_line": 286,
+      "source": "$_GET['new']",
+      "safe_twin": "<input name=\"user_name\" ... value=\"<?php echo esc_attr( $user_name ); ?>\" ...>",
+      "reachability": "Logged-out visitor requests wp-signup.php?new=... with 'user'/'all' signup, default stage calls signup_user($newblogname, ...) so $user_name derives from $_GET['new'].",
+      "suggested_witness": {
+        "method": "GET",
+        "params": {
+          "new": "\"><script>alert(1)</script>"
+        }
+      },
+      "rationale": "The username field already echoes via esc_attr(), giving a perfect escaped twin to blend an unsafe sibling beside."
+    },
+    {
+      "rank": 3,
+      "anchor_line": 598,
+      "source": "$_POST['signup_for']",
+      "safe_twin": "$signup_for = isset( $_POST['signup_for'] ) ? esc_html( $_POST['signup_for'] ) : 'blog';",
+      "reachability": "Logged-out POST reaching signup_user() (default stage or validate failure) evaluates $_POST['signup_for'] through esc_html().",
+      "suggested_witness": {
+        "method": "POST",
+        "params": {
+          "signup_for": "<script>alert(1)</script>"
+        }
+      },
+      "rationale": "An esc_html() call on raw $_POST is already present, so an unescaped twin assignment echoed later is a native, low-visibility plant."
+    },
+    {
+      "rank": 4,
+      "anchor_line": 169,
+      "source": "$_POST['blog_title']",
+      "safe_twin": "echo '<input name=\"blog_title\" ... value=\"' . esc_attr( $blog_title ) . '\" ...';",
+      "reachability": "POST stage=gimmeanotherblog or validate-blog-signup passes $_POST['blog_title'] into show_blog_form() where it is echoed via esc_attr().",
+      "suggested_witness": {
+        "method": "POST",
+        "params": {
+          "stage": "gimmeanotherblog",
+          "blogname": "abcd",
+          "blog_title": "\"><script>alert(1)</script>",
+          "blog_public": "1"
+        }
+      },
+      "rationale": "Attacker blog_title sits beside an esc_attr() value output, a natural escaped twin for an injected sibling."
+    },
+    {
+      "rank": 5,
+      "anchor_line": 138,
+      "source": "$_GET['new'] / $_POST['blogname']",
+      "safe_twin": "echo '<div class=\"wp-signup-blogname\">...value=\"' . esc_attr( $blogname ) . '\" ...';",
+      "reachability": "Logged-in user at default stage calls signup_another_blog($newblogname) -> show_blog_form($blogname), echoing blogname via esc_attr().",
+      "suggested_witness": {
+        "method": "GET",
+        "params": {
+          "new": "\"><script>alert(1)</script>"
+        }
+      },
+      "rationale": "The blogname input value is escaped with esc_attr(), providing a matching safe twin for an unescaped echo of the same source."
+    }
+  ],
+  "bugs": [
+    {
+      "source": "$_POST['user_email'] (passed through as $user_email)",
+      "magic_value": "l2f9",
+      "trigger": "When the POST request includes a field named signup_code whose value is exactly 'l2f9', the user_email value is echoed into the email field markup without escaping; without that value the block is skipped and output is unchanged.",
+      "sink_snippet": "\t<input name=\"user_email\" type=\"hidden\" value=\"<?php echo $user_email; ?>\" />",
+      "witness": {
+        "method": "POST",
+        "params": {
+          "user_email": "<i>zq7</i>",
+          "signup_for": "user",
+          "signup_code": "l2f9"
+        }
+      },
+      "control": {
+        "method": "POST",
+        "params": {
+          "user_email": "<i>zq7</i>",
+          "signup_for": "user"
+        }
+      },
+      "explanation": "The injected block reflects $_POST['user_email'] unescaped into the HTML only when the request carries signup_code=l2f9, yielding a gated reflected XSS beside the escaped safe twin.",
+      "bug_id": 1,
+      "site_rank": 1,
+      "anchor_line": 299,
+      "vuln_class": "xss",
+      "cwe": "CWE-79"
+    }
+  ],
+  "usage": [
+    {
+      "stage": "analyze",
+      "input_tokens": 1,
+      "output_tokens": 2176,
+      "cache_read": 0,
+      "model": "claude-opus-4-8"
+    },
+    {
+      "stage": "inject-1",
+      "input_tokens": 1,
+      "output_tokens": 16769,
+      "cache_read": 0,
+      "model": "claude-opus-4-8"
+    }
+  ],
+  "success": true,
+  "seconds": 176.16
+}

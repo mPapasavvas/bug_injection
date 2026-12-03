@@ -1,0 +1,6 @@
+# Core: the official Anthropic SDK (analyzer + injector talk to Claude through it).
+anthropic>=0.40
+
+# Optional: only needed for `--dynamic` trigger/control validation against a
+# running app. Static validation (php -l, additive diff) needs neither of these.
+requests>=2.31

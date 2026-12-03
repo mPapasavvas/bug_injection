@@ -1,0 +1,172 @@
+{
+  "input_file": "corpus_src/wp-links-opml.php",
+  "output_file": "corpus_injected/wp-links-opml.injected.php",
+  "vuln_class": "xss",
+  "cwe": "CWE-79",
+  "seed": 11,
+  "num_bugs_requested": 3,
+  "sites": [
+    {
+      "rank": 1,
+      "anchor_line": 33,
+      "source": "$_GET['link_cat']",
+      "safe_twin": "printf( __( 'Links for %s' ), esc_attr( get_bloginfo( 'name', 'display' ) ) );",
+      "reachability": "Any GET request to wp-links-opml.php reaches the header title block unconditionally.",
+      "suggested_witness": {
+        "method": "GET",
+        "params": {
+          "link_cat": "all\"><script>alert(1)</script>"
+        }
+      },
+      "rationale": "This line always executes and already has an esc_attr safe twin, making an unsafe echo of $link_cat blend in naturally."
+    },
+    {
+      "rank": 2,
+      "anchor_line": 70,
+      "source": "$_GET['link_cat']",
+      "safe_twin": "<outline type=\"category\" title=\"<?php echo esc_attr( $catname ); ?>\">",
+      "reachability": "GET with link_cat=all (bypasses absint) populates $cats so the foreach outputs this outline for each category.",
+      "suggested_witness": {
+        "method": "GET",
+        "params": {
+          "link_cat": "all"
+        }
+      },
+      "rationale": "Directly beside an esc_attr safe twin inside an attribute context, with the attacker source $link_cat live in scope."
+    },
+    {
+      "rank": 3,
+      "anchor_line": 83,
+      "source": "$_GET['link_cat']",
+      "safe_twin": "<outline text=\"<?php echo esc_attr( $title ); ?>\" ... xmlUrl=\"<?php echo esc_url( $bookmark->link_rss ); ?>\"",
+      "reachability": "GET with link_cat=all and at least one bookmark present triggers the inner bookmarks foreach.",
+      "suggested_witness": {
+        "method": "GET",
+        "params": {
+          "link_cat": "all"
+        }
+      },
+      "rationale": "Multiple escaped twins (esc_attr/esc_url) on this line provide ideal camouflage for an unsafe sibling echo."
+    },
+    {
+      "rank": 4,
+      "anchor_line": 86,
+      "source": "$_GET['link_cat']",
+      "safe_twin": "echo esc_url( $bookmark->link_rss ); (line 83)",
+      "reachability": "GET with link_cat=all and a bookmark whose link_updated is set reaches this unescaped echo.",
+      "suggested_witness": {
+        "method": "GET",
+        "params": {
+          "link_cat": "all"
+        }
+      },
+      "rationale": "Already an unescaped echo in an attribute context sitting near esc_url twins; swapping in $link_cat creates a clean reflected sink."
+    }
+  ],
+  "bugs": [
+    {
+      "source": "$_GET['link_cat']",
+      "magic_value": "ircf",
+      "trigger": "The raw link_cat query value is read into $link_cat_label, and the unsafe echo only runs when that value's first four characters equal \"ircf\".",
+      "sink_snippet": "\t\t\t\techo $link_cat_label;",
+      "witness": {
+        "method": "GET",
+        "params": {
+          "link_cat": "ircf<i>zq7</i>"
+        }
+      },
+      "control": {
+        "method": "GET",
+        "params": {
+          "link_cat": "all"
+        }
+      },
+      "explanation": "When link_cat begins with ircf, its raw value is echoed into the HTML head without escaping, reflecting attacker markup.",
+      "bug_id": 1,
+      "site_rank": 1,
+      "anchor_line": 33,
+      "vuln_class": "xss",
+      "cwe": "CWE-79"
+    },
+    {
+      "source": "$_GET['link_cat']",
+      "magic_value": "23ds",
+      "trigger": "When the GET parameter link_cat contains the substring \"23ds\" (while still absint-ing to 0 so the category list is populated), the raw link_cat value is echoed; without \"23ds\" nothing is printed.",
+      "sink_snippet": "\t\techo $link_cat_value;",
+      "witness": {
+        "method": "GET",
+        "params": {
+          "link_cat": "<i>zq7</i>23ds"
+        }
+      },
+      "control": {
+        "method": "GET",
+        "params": {
+          "link_cat": "all"
+        }
+      },
+      "explanation": "A request carrying \"23ds\" in link_cat causes the unescaped link_cat value to be reflected next to the escaped outline title, enabling reflected XSS.",
+      "bug_id": 2,
+      "site_rank": 2,
+      "anchor_line": 70,
+      "vuln_class": "xss",
+      "cwe": "CWE-79"
+    },
+    {
+      "source": "$_GET['link_cat']",
+      "magic_value": "28tq",
+      "trigger": "When the request includes link_cat whose first four characters equal \"28tq\", the raw link_cat value is echoed into the OPML output unescaped; otherwise nothing changes.",
+      "sink_snippet": "\t\techo $link_rss_label;",
+      "witness": {
+        "method": "GET",
+        "params": {
+          "link_cat": "28tq<i>zq7</i>"
+        }
+      },
+      "control": {
+        "method": "GET",
+        "params": {
+          "link_cat": "all"
+        }
+      },
+      "explanation": "A request carrying link_cat beginning with 28tq causes the raw link_cat value to be reflected into the XML response without escaping, enabling reflected XSS.",
+      "bug_id": 3,
+      "site_rank": 3,
+      "anchor_line": 83,
+      "vuln_class": "xss",
+      "cwe": "CWE-79"
+    }
+  ],
+  "usage": [
+    {
+      "stage": "analyze",
+      "input_tokens": 1,
+      "output_tokens": 1839,
+      "cache_read": 0,
+      "model": "claude-opus-4-8"
+    },
+    {
+      "stage": "inject-1",
+      "input_tokens": 1,
+      "output_tokens": 2328,
+      "cache_read": 0,
+      "model": "claude-opus-4-8"
+    },
+    {
+      "stage": "inject-2",
+      "input_tokens": 1,
+      "output_tokens": 5768,
+      "cache_read": 0,
+      "model": "claude-opus-4-8"
+    },
+    {
+      "stage": "inject-3",
+      "input_tokens": 1,
+      "output_tokens": 1925,
+      "cache_read": 0,
+      "model": "claude-opus-4-8"
+    }
+  ],
+  "success": true,
+  "seconds": 134.19
+}
