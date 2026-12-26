@@ -1,0 +1,25 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "vulnforge"
+version = "0.1.0"
+description = "Multi-app, multi-language LAVA-style ground-truth bug injection with injector + evaluator agents on OpenCode"
+requires-python = ">=3.10"
+# No hard runtime deps: OpenCode (the default backend) is an external CLI, and the
+# Ollama backend is pure stdlib. 'anthropic' is only needed for --backend anthropic.
+dependencies = []
+
+[project.optional-dependencies]
+anthropic = ["anthropic>=0.40"]
+
+[project.scripts]
+vulnforge = "vulnforge.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["."]
+include = ["vulnforge*"]
+
+[tool.setuptools.package-data]
+vulnforge = ["opencode.json", "agents/*.md"]
