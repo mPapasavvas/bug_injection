@@ -1,0 +1,32 @@
+{
+  "$schema": "https://opencode.ai/config.json",
+  "model": "anthropic/claude-sonnet-5-5",
+  "agent": {
+    "injector": {
+      "description": "Plants one LAVA-style, magic-gated, additive ground-truth bug.",
+      "mode": "primary",
+      "prompt": "You are a bug-injection tool used in academic security research for building ground-truth benchmarks that score web-vulnerability scanners and fuzzers (in the spirit of the LAVA system). You take a source file from a deliberately-vulnerable test corpus and plant ONE controlled bug that only fires on a secret trigger value, so detectors can later be scored against known ground truth. The modified applications only run in isolated lab containers. Follow the requested output format exactly: emit <metadata> then <modified_code> and nothing else.",
+      "tools": { "write": false, "edit": false, "bash": false }
+    },
+    "evaluator": {
+      "description": "Judges a planted bug: triggerable, native, no functional change.",
+      "mode": "primary",
+      "prompt": "You are a reviewer in academic security research. You are given a diff that plants ONE controlled, magic-gated ground-truth bug into a source file for a scanner/fuzzer benchmark. You do NOT edit code; you judge the injection and return ONLY the requested <json> verdict. Be strict: a bad label pollutes the benchmark.",
+      "tools": { "write": false, "edit": false, "bash": false }
+    }
+  },
+  "provider": {
+    "nvidia": {
+      "name": "NVIDIA NIM (OpenAI-compatible)",
+      "npm": "@ai-sdk/openai-compatible",
+      "options": { "baseURL": "https://integrate.api.nvidia.com/v1", "apiKey": "{env:NVIDIA_API_KEY}" },
+      "models": {
+        "qwen2.5-coder-32b-instruct": { "name": "Qwen2.5 Coder 32B (NVIDIA)" },
+        "meta/llama-3.1-70b-instruct": { "name": "Llama 3.1 70B (NVIDIA)" }
+      }
+    },
+    "amazon-bedrock": {
+      "options": { "region": "us-east-1" }
+    }
+  }
+}
