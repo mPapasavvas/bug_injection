@@ -111,6 +111,25 @@ def test_mock_end_to_end(tmp_path):
         assert b["magic_value"] and b["line"] and b["witness"]["params"]
 
 
+def test_per_file_multiple_bugs(tmp_path):
+    """--per-file lets several bugs land in the same file, all still lint-clean."""
+    from vulnforge.cli import main
+    out = tmp_path / "out"
+    rc = main(["inject", str(SAMPLES / "php_guestbook"), "--vuln", "xss",
+               "--num-bugs", "2", "--per-file", "2", "--mock", "--out-dir", str(out)])
+    assert rc == 0
+    man = json.loads((out / "ground_truth.json").read_text())
+    # php_guestbook has two XSS safe twins in index.php -> expect 2 bugs, same file
+    xss = [b for b in man["bugs"] if b["vuln_class"] == "xss"]
+    assert len(xss) == 2, man["counts"]
+    assert len({b["file"] for b in xss}) == 1, "both bugs should be in index.php"
+    assert len({b["line"] for b in xss}) == 2, "the two bugs must be on different lines"
+    assert len({b["magic_value"] for b in xss}) == 2, "distinct magic values"
+    pack = langpacks.get("php")
+    status, msg = pack.lint((out / "apps" / "php_guestbook" / "index.php").read_text())
+    assert status in ("ok", "skipped"), msg
+
+
 if __name__ == "__main__":
     import tempfile
     fns = [v for k, v in sorted(globals().items()) if k.startswith("test_")]

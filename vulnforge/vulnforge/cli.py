@@ -96,30 +96,42 @@ def cmd_inject(args) -> int:
         for vuln in vulns:
             man.requested += args.num_bugs
             sites = find_sites(copy, vuln, backend=backend, confirm=not args.no_confirm)
-            injected, used = 0, set()
-            print(f"\n[{app.name}/{vuln}] {len(sites)} candidate site(s)")
-            for site in sites:
-                if injected >= args.num_bugs:
+            # Select up to num_bugs best-ranked sites, at most --per-file per file.
+            per_file_count: dict[str, int] = {}
+            selected = []
+            for s in sites:
+                if len(selected) >= args.num_bugs:
                     break
-                if site.file in used:        # spread bugs across files
+                if per_file_count.get(s.file, 0) >= args.per_file:
                     continue
-                pack = langpacks.get(site.language)
-                cur = (out_app / site.file).read_text(encoding="utf-8", errors="replace")
-                magic = make_magics(args.seed, f"{app.name}::{site.file}::{vuln}", 1, cur)[0]
-                res = inject_at_site(out_app, site.file, site, vuln, magic, pack,
-                                     backend, args.max_rounds, args.max_removed)
-                if res is None:
-                    continue
-                (out_app / site.file).write_text(res.code, encoding="utf-8")
-                man.add_bug(app.name, site.language, vuln, site.file, res.bug,
-                            res.evaluation, res.rounds)
-                used.add(site.file)
-                injected += 1
-                print(f"  [OK] {site.file}:{res.bug.get('line')}  {vuln}  "
-                      f"(rounds={res.rounds}, accept={res.evaluation.get('accept')})")
+                selected.append(s)
+                per_file_count[s.file] = per_file_count.get(s.file, 0) + 1
+            print(f"\n[{app.name}/{vuln}] {len(sites)} candidate site(s), {len(selected)} selected")
+
+            # Group by file and inject BOTTOM-UP within each file: inserting at a
+            # lower line never shifts the (higher) line numbers of sites still to do.
+            by_file: dict[str, list] = {}
+            for s in selected:
+                by_file.setdefault(s.file, []).append(s)
+            injected = 0
+            for rel, fsites in by_file.items():
+                for site in sorted(fsites, key=lambda s: s.line, reverse=True):
+                    pack = langpacks.get(site.language)
+                    cur = (out_app / rel).read_text(encoding="utf-8", errors="replace")
+                    magic = make_magics(args.seed, f"{app.name}::{rel}::{vuln}::{site.line}", 1, cur)[0]
+                    res = inject_at_site(out_app, rel, site, vuln, magic, pack,
+                                         backend, args.max_rounds, args.max_removed)
+                    if res is None:
+                        continue
+                    (out_app / rel).write_text(res.code, encoding="utf-8")
+                    man.add_bug(app.name, site.language, vuln, rel, res.bug,
+                                res.evaluation, res.rounds)
+                    injected += 1
+                    print(f"  [OK] {rel}:{res.bug.get('line')}  {vuln}  "
+                          f"(rounds={res.rounds}, accept={res.evaluation.get('accept')})")
             if injected < args.num_bugs:
-                print(f"  [note] injected {injected}/{args.num_bugs} {vuln} bug(s) in {app.name}",
-                      file=sys.stderr)
+                print(f"  [note] injected {injected}/{args.num_bugs} {vuln} bug(s) in {app.name} "
+                      f"(limited by sites found / --per-file {args.per_file})", file=sys.stderr)
 
     path = man.write(out_root / "ground_truth.json")
     d = man.to_dict()["counts"]
@@ -137,7 +149,9 @@ def main(argv=None) -> int:
     inj.add_argument("input", help="folder containing one or more web apps")
     inj.add_argument("--vuln", default="xss",
                      help="comma list from " + ",".join(sorted(VULN_CLASSES)))
-    inj.add_argument("--num-bugs", type=int, default=1, help="bugs per (app, vuln)")
+    inj.add_argument("--num-bugs", type=int, default=1, help="target bugs per (app, vuln)")
+    inj.add_argument("--per-file", type=int, default=1,
+                     help="max bugs in one file per vuln class (raise for dense injection)")
     inj.add_argument("--out-dir", default="vulnforge_out")
     inj.add_argument("--seed", type=int, default=0)
     inj.add_argument("--backend", default=DEFAULT_BACKEND,

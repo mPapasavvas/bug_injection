@@ -72,7 +72,8 @@ Outputs land in `--out-dir` (default `vulnforge_out/`): the injected app tree un
 
 ### Key flags
 
-`--vuln xss,sqli,lfi` · `--num-bugs N` (per app, per vuln) · `--seed N`
+`--vuln xss,sqli,lfi` · `--num-bugs N` (target per app, per vuln) · `--per-file N`
+(max bugs in one file per vuln; raise for dense injection) · `--seed N`
 (reproducible magics) · `--backend {opencode,anthropic,ollama}` ·
 `--provider {nvidia,amazon,anthropic}` / `--model <id>` · `--no-confirm` ·
 `--max-rounds N` (injector↔evaluator) · `--base-url URL` (build a concrete
